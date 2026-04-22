@@ -113,12 +113,6 @@ const handleLogin = async () => {
             Don't have an account?
             <router-link to="/adminregister" class="auth-alt-link">Create account</router-link>
           </p>
-
-          <div class="public-link-row">
-            <router-link to="/" class="auth-alt-link">
-              <span class="mdi mdi-earth"></span> View Public Dashboard
-            </router-link>
-          </div>
         </div>
 
         <p class="auth-footer-text">&copy; 2025 Buenavista HealthSync. All Rights Reserved.</p>

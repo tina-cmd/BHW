@@ -5,7 +5,6 @@ import LoginView from '@/views/LoginView.vue'
 import AdminRegister from '@/views/AdminRegister.vue'
 
 const MainLayout = () => import('@/components/DashboardView.vue')
-const PublicDashboard = () => import('@/views/PublicDashboard.vue')
 const HomeView = () => import('@/views/HomeView.vue')
 const HouseholdProfiling = () => import('@/views/HouseholdProfiling.vue')
 const MaternalServices = () => import('@/views/MaternalServices.vue')
@@ -49,8 +48,7 @@ const ROLE_LEVELS = {
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
-    // Guest / Public routes
-    { path: '/', name: 'PublicDashboard', component: PublicDashboard, meta: { public: true } },
+    // Guest routes
     { path: '/admin', name: 'Login', component: LoginView, meta: { guest: true } },
     { path: '/adminregister', name: 'adminregister', component: AdminRegister, meta: { guest: true } },
 

@@ -37,6 +37,20 @@ const showErrorSnackbar = ref(false)
 const barangayOptions = ['Barangay 5', 'Barangay 6']
 const purokOptions = ['Purok 1', 'Purok 2', 'Purok 3', 'Purok 4']
 
+const getReadableRegisterError = (err) => {
+  const message = (err?.message || '').toLowerCase()
+
+  if (message.includes('email rate limit exceeded')) {
+    return 'Too many verification emails were requested. Please wait a few minutes before trying again, or use a different email address.'
+  }
+
+  if (message.includes('user already registered')) {
+    return 'This email is already registered. Please sign in instead.'
+  }
+
+  return err?.message || 'Registration failed. Please try again.'
+}
+
 const validateForm = () => {
   let isValid = true
 
@@ -70,6 +84,8 @@ const validateForm = () => {
 
 // handle register (Admin only)
 const handleRegister = async () => {
+  if (isLoading.value) return
+
   successMessage.value = ''
   errorMessage.value = ''
 
@@ -81,8 +97,10 @@ const handleRegister = async () => {
   try {
     isLoading.value = true
 
+    const normalizedEmail = email.value.trim().toLowerCase()
+
     const { error } = await supabase.auth.signUp({
-      email: email.value,
+      email: normalizedEmail,
       password: password.value,
       options: {
         data: {
@@ -114,7 +132,7 @@ const handleRegister = async () => {
     }, 5000)
   } catch (err) {
     console.error(err)
-    errorMessage.value = err.message || 'Registration failed. Please try again.'
+    errorMessage.value = getReadableRegisterError(err)
     showErrorSnackbar.value = true
   } finally {
     isLoading.value = false
@@ -130,7 +148,7 @@ const handleRegister = async () => {
         <div class="auth-form-card auth-form-card-wide">
           <div class="auth-form-header">
             <img src="/images/logo.png" alt="HealthSync" class="auth-form-logo" />
-            <h2>Create Admin Account</h2>
+            <h2>Create Barangay Health Committee Account</h2>
             <p>Fill in the details below to register</p>
             <div class="auth-header-accent"></div>
           </div>

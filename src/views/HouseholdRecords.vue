@@ -936,11 +936,11 @@ const exportreportPdf = async () => {
                   <label class="hs-label">Water Source</label>
                   <select v-model="newMember.water_source" class="hs-select">
                     <option value="">Select</option>
-                    <option value="Piped/Faucet">Piped/Faucet</option>
                     <option value="Well">Well</option>
-                    <option value="Spring">Spring</option>
+                    <option value="Water District">Water District</option>
+                    <option value="Water Pump">Water Pump</option>
+                    <option value="Pipe">Pipe</option>
                     <option value="Rain">Rain</option>
-                    <option value="Other">Other</option>
                   </select>
                 </div>
                 <div class="hs-form-group">
@@ -1130,11 +1130,11 @@ const exportreportPdf = async () => {
                   <label class="hs-label">Water Source</label>
                   <select v-model="editingMember.water_source" class="hs-select">
                     <option value="">Select</option>
-                    <option value="Piped/Faucet">Piped/Faucet</option>
                     <option value="Well">Well</option>
-                    <option value="Spring">Spring</option>
+                    <option value="Water District">Water District</option>
+                    <option value="Water Pump">Water Pump</option>
+                    <option value="Pipe">Pipe</option>
                     <option value="Rain">Rain</option>
-                    <option value="Other">Other</option>
                   </select>
                 </div>
                 <div class="hs-form-group">

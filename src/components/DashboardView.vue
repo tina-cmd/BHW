@@ -631,7 +631,7 @@ async function saveProfile() {
           <div class="hs-user-menu" @click.stop="showUserMenu = !showUserMenu">
             <div class="hs-user-info">
               <span class="hs-user-name">{{ userData.full_name }}</span>
-              <span class="hs-user-role">{{ userData.role }}</span>
+              <span class="hs-user-role">{{ userData.role === 'Admin' ? 'Barangay Health Committee' : userData.role }}</span>
             </div>
             <div class="hs-avatar">
               <img v-if="userData.avatar_url && !avatarError" :src="userData.avatar_url" alt="Avatar" @error="avatarError = true" />

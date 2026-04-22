@@ -4,6 +4,10 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { supabase } from '@/utils/supabase'
 import { useToast } from '@/composables/useToast'
 import { usePagination } from '@/composables/usePagination'
+import { Pie } from 'vue-chartjs'
+import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js'
+
+ChartJS.register(ArcElement, Tooltip, Legend)
 import {
   getOrCreateBorrowerProfile,
   getBorrowerWithHistory,
@@ -124,6 +128,74 @@ const addBorrowerForm = ref({
 const topMedicines = ref([])
 const topTools = ref([])
 const monthlyTrends = ref({ medicine: [], tools: [] })
+
+const PIE_COLORS = [
+  '#22c55e', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6',
+  '#06b6d4', '#f97316', '#ec4899', '#10b981', '#6366f1'
+]
+const PIE_COLORS_HOVER = [
+  '#16a34a', '#2563eb', '#d97706', '#dc2626', '#7c3aed',
+  '#0891b2', '#ea580c', '#db2777', '#059669', '#4f46e5'
+]
+
+const medicineTotalQty = computed(() => topMedicines.value.reduce((s, m) => s + m.total_quantity, 0))
+const toolsTotalQty = computed(() => topTools.value.reduce((s, t) => s + t.total_quantity, 0))
+
+const medicinePieData = computed(() => ({
+  labels: topMedicines.value.map(m => m.medicine_name),
+  datasets: [{
+    data: topMedicines.value.map(m => m.total_quantity),
+    backgroundColor: PIE_COLORS.slice(0, topMedicines.value.length),
+    hoverBackgroundColor: PIE_COLORS_HOVER.slice(0, topMedicines.value.length),
+    borderColor: '#ffffff',
+    borderWidth: 2,
+    hoverOffset: 16,
+    hoverBorderWidth: 3,
+  }]
+}))
+
+const toolsPieData = computed(() => ({
+  labels: topTools.value.map(t => t.tool_name),
+  datasets: [{
+    data: topTools.value.map(t => t.total_quantity),
+    backgroundColor: PIE_COLORS.slice(0, topTools.value.length),
+    hoverBackgroundColor: PIE_COLORS_HOVER.slice(0, topTools.value.length),
+    borderColor: '#ffffff',
+    borderWidth: 2,
+    hoverOffset: 16,
+    hoverBorderWidth: 3,
+  }]
+}))
+
+const pieOptions = {
+  responsive: true,
+  maintainAspectRatio: true,
+  animation: {
+    animateRotate: true,
+    animateScale: true,
+    duration: 900,
+    easing: 'easeInOutQuart',
+  },
+  plugins: {
+    legend: { display: false },
+    tooltip: {
+      callbacks: {
+        label: (ctx) => {
+          const total = ctx.dataset.data.reduce((a, b) => a + b, 0)
+          const pct = total > 0 ? ((ctx.parsed / total) * 100).toFixed(1) : '0.0'
+          return ` ${ctx.label}: ${ctx.parsed} units (${pct}%)`
+        }
+      },
+      backgroundColor: 'rgba(17,24,39,0.92)',
+      titleFont: { size: 13, weight: 'bold' },
+      bodyFont: { size: 12 },
+      padding: 12,
+      cornerRadius: 8,
+      borderColor: 'rgba(255,255,255,0.12)',
+      borderWidth: 1,
+    }
+  }
+}
 
 const activeBorrows = ref([])
 
@@ -584,17 +656,24 @@ onMounted(async () => {
             <div v-if="topMedicines.length === 0" class="hs-empty-state" style="padding: 30px;">
               <p>No medicine transaction data yet</p>
             </div>
-            <div v-else class="bp-rank-list">
-              <div v-for="(med, idx) in topMedicines" :key="med.medicine_id" class="bp-rank-item">
-                <span class="bp-rank-num" :class="{ 'bp-rank-num--gold': idx === 0, 'bp-rank-num--silver': idx === 1, 'bp-rank-num--bronze': idx === 2 }">{{ idx + 1 }}</span>
-                <div class="bp-rank-info">
-                  <div class="bp-rank-name">{{ med.medicine_name }}</div>
-                  <div class="bp-rank-meta">{{ med.request_count }} requests &middot; {{ med.total_quantity }} total provided</div>
+            <div v-else class="bp-pie-wrapper">
+              <div class="bp-pie-total">
+                <span class="mdi mdi-pill" style="color: var(--hs-success);"></span>
+                <strong>{{ medicineTotalQty }}</strong> units across {{ topMedicines.length }} medicines
+              </div>
+              <div class="bp-pie-chart-area">
+                <Pie :data="medicinePieData" :options="pieOptions" />
+              </div>
+              <div class="bp-pie-legend">
+                <div v-for="(med, idx) in topMedicines" :key="med.medicine_id" class="bp-pie-legend-item">
+                  <span class="bp-pie-legend-dot" :style="{ background: PIE_COLORS[idx] }"></span>
+                  <span class="bp-pie-legend-name">{{ med.medicine_name }}</span>
+                  <div class="bp-pie-legend-bar-wrap">
+                    <div class="bp-pie-legend-bar-fill" :style="{ width: (medicineTotalQty > 0 ? (med.total_quantity / medicineTotalQty) * 100 : 0) + '%', background: PIE_COLORS[idx] }"></div>
+                  </div>
+                  <span class="bp-pie-legend-pct">{{ medicineTotalQty > 0 ? ((med.total_quantity / medicineTotalQty) * 100).toFixed(1) : '0.0' }}%</span>
+                  <span class="bp-pie-legend-count">{{ med.total_quantity }}</span>
                 </div>
-                <div class="bp-rank-bar-wrap">
-                  <div class="bp-rank-bar" :style="{ width: (topMedicines[0].total_quantity > 0 ? (med.total_quantity / topMedicines[0].total_quantity) * 100 : 0) + '%', background: 'var(--hs-success)' }"></div>
-                </div>
-                <span class="bp-rank-qty">{{ med.total_quantity }}</span>
               </div>
             </div>
           </div>
@@ -608,17 +687,24 @@ onMounted(async () => {
             <div v-if="topTools.length === 0" class="hs-empty-state" style="padding: 30px;">
               <p>No tool borrow data yet</p>
             </div>
-            <div v-else class="bp-rank-list">
-              <div v-for="(tool, idx) in topTools" :key="tool.tool_id" class="bp-rank-item">
-                <span class="bp-rank-num" :class="{ 'bp-rank-num--gold': idx === 0, 'bp-rank-num--silver': idx === 1, 'bp-rank-num--bronze': idx === 2 }">{{ idx + 1 }}</span>
-                <div class="bp-rank-info">
-                  <div class="bp-rank-name">{{ tool.tool_name }}</div>
-                  <div class="bp-rank-meta">{{ tool.borrow_count }} borrows &middot; {{ tool.total_quantity }} total units</div>
+            <div v-else class="bp-pie-wrapper">
+              <div class="bp-pie-total">
+                <span class="mdi mdi-wrench" style="color: var(--hs-info);"></span>
+                <strong>{{ toolsTotalQty }}</strong> units across {{ topTools.length }} tools
+              </div>
+              <div class="bp-pie-chart-area">
+                <Pie :data="toolsPieData" :options="pieOptions" />
+              </div>
+              <div class="bp-pie-legend">
+                <div v-for="(tool, idx) in topTools" :key="tool.tool_id" class="bp-pie-legend-item">
+                  <span class="bp-pie-legend-dot" :style="{ background: PIE_COLORS[idx] }"></span>
+                  <span class="bp-pie-legend-name">{{ tool.tool_name }}</span>
+                  <div class="bp-pie-legend-bar-wrap">
+                    <div class="bp-pie-legend-bar-fill" :style="{ width: (toolsTotalQty > 0 ? (tool.total_quantity / toolsTotalQty) * 100 : 0) + '%', background: PIE_COLORS[idx] }"></div>
+                  </div>
+                  <span class="bp-pie-legend-pct">{{ toolsTotalQty > 0 ? ((tool.total_quantity / toolsTotalQty) * 100).toFixed(1) : '0.0' }}%</span>
+                  <span class="bp-pie-legend-count">{{ tool.total_quantity }}</span>
                 </div>
-                <div class="bp-rank-bar-wrap">
-                  <div class="bp-rank-bar" :style="{ width: (topTools[0].total_quantity > 0 ? (tool.total_quantity / topTools[0].total_quantity) * 100 : 0) + '%', background: 'var(--hs-info)' }"></div>
-                </div>
-                <span class="bp-rank-qty">{{ tool.total_quantity }}</span>
               </div>
             </div>
           </div>
@@ -1189,6 +1275,88 @@ onMounted(async () => {
 .text-danger {
   color: var(--hs-danger, #e53935);
   font-weight: 600;
+}
+
+/* Enhanced Pie Chart */
+.bp-pie-wrapper {
+  padding: 8px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+.bp-pie-total {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--hs-gray-50);
+  border: 1px solid var(--hs-border);
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-size: var(--hs-font-size-sm);
+  color: var(--hs-gray-500);
+}
+.bp-pie-total strong {
+  color: var(--hs-gray-800);
+  font-weight: 700;
+}
+.bp-pie-chart-area {
+  width: 100%;
+  max-width: 260px;
+}
+.bp-pie-legend {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.bp-pie-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--hs-font-size-sm);
+}
+.bp-pie-legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 2px rgba(0,0,0,0.07);
+}
+.bp-pie-legend-name {
+  flex: 1;
+  font-weight: 500;
+  color: var(--hs-gray-700);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.bp-pie-legend-bar-wrap {
+  width: 72px;
+  height: 6px;
+  background: var(--hs-gray-100);
+  border-radius: 3px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.bp-pie-legend-bar-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.8s ease;
+}
+.bp-pie-legend-pct {
+  min-width: 40px;
+  text-align: right;
+  font-size: var(--hs-font-size-xs);
+  color: var(--hs-gray-400);
+}
+.bp-pie-legend-count {
+  min-width: 28px;
+  text-align: right;
+  font-weight: 700;
+  font-size: var(--hs-font-size-sm);
+  color: var(--hs-gray-800);
 }
 
 @media (max-width: 768px) {

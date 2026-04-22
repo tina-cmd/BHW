@@ -2,7 +2,7 @@
 import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import DashboardView from '@/components/DashboardView.vue'
-import { supabase } from '@/utils/supabase'
+import { supabase, supabaseFunctionsUrl } from '@/utils/supabase'
 
 const router = useRouter()
 
@@ -98,7 +98,7 @@ async function deleteBhw() {
     if (!session) throw new Error('Not authenticated')
 
     const response = await fetch(
-      'https://hzmhjjvobhugsebwbwqn.supabase.co/functions/v1/delete-bhw-user',
+      `${supabaseFunctionsUrl}/delete-bhw-user`,
       {
         method: 'POST',
         headers: {
@@ -137,7 +137,7 @@ onMounted(async () => {
 
     const { data: { session } } = await supabase.auth.getSession()
     const response = await fetch(
-      'https://hzmhjjvobhugsebwbwqn.supabase.co/functions/v1/get-bhw-users',
+      `${supabaseFunctionsUrl}/get-bhw-users`,
       {
         headers: {
           Authorization: `Bearer ${session?.access_token}`

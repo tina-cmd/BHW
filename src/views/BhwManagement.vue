@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
-import { supabase } from '@/utils/supabase'
+import { supabase, supabaseFunctionsUrl } from '@/utils/supabase'
 import { useToast } from '@/composables/useToast'
 import {
   requiredValidator,
@@ -211,7 +211,7 @@ async function deleteBhw() {
     if (!session) throw new Error('Not authenticated')
 
     const response = await fetch(
-      'https://hzmhjjvobhugsebwbwqn.supabase.co/functions/v1/delete-bhw-user',
+      `${supabaseFunctionsUrl}/delete-bhw-user`,
       {
         method: 'POST',
         headers: {
@@ -243,7 +243,7 @@ async function fetchUsers() {
 
     const { data: { session } } = await supabase.auth.getSession()
     const response = await fetch(
-      'https://hzmhjjvobhugsebwbwqn.supabase.co/functions/v1/get-bhw-users',
+      `${supabaseFunctionsUrl}/get-bhw-users`,
       {
         headers: { Authorization: `Bearer ${session?.access_token}` }
       }
@@ -321,7 +321,7 @@ function selectBhw(bhw) {
                 </div>
                 <div class="bhw-list-info">
                   <span class="bhw-list-name">{{ bhw.name }}</span>
-                  <span class="bhw-list-role">{{ bhw.role }}</span>
+                  <span class="bhw-list-role">{{ bhw.role === 'Admin' ? 'Barangay Health Committee' : bhw.role }}</span>
                 </div>
               </button>
               <p v-if="filteredBhwList.length === 0" class="bhw-empty">No users found</p>
@@ -337,7 +337,7 @@ function selectBhw(bhw) {
                 <img v-if="selectedBhw.avatar_url" :src="selectedBhw.avatar_url" class="bhw-avatar-img" @error="selectedBhw.avatar_url = ''" />
                 <div v-else class="bhw-avatar-placeholder"><span class="mdi mdi-account"></span></div>
                 <h3 class="bhw-profile-name">{{ selectedBhw.name }}</h3>
-                <span class="hs-badge hs-badge-primary">{{ selectedBhw.role }}</span>
+                <span class="hs-badge hs-badge-primary">{{ selectedBhw.role === 'Admin' ? 'Barangay Health Committee' : selectedBhw.role }}</span>
               </div>
               <div class="profile-details">
                 <div class="profile-field"><span class="mdi mdi-cake-variant"></span><strong>Birthdate:</strong> {{ selectedBhw.birthdate || 'N/A' }}</div>
@@ -380,7 +380,7 @@ function selectBhw(bhw) {
                   <label class="hs-label">Role</label>
                   <select v-model="editingBhw.role" class="hs-select">
                     <option value="BHW">BHW</option>
-                    <option value="Admin">Admin</option>
+                    <option value="Admin">Barangay Health Committee</option>
                   </select>
                 </div>
               </template>
@@ -426,7 +426,7 @@ function selectBhw(bhw) {
               <div class="hs-form-group">
                 <label class="hs-label">Role</label>
                 <select v-model="regForm.role" class="hs-select">
-                  <option v-for="r in roleOptions" :key="r" :value="r">{{ r }}</option>
+                  <option v-for="r in roleOptions" :key="r" :value="r">{{ r === 'Admin' ? 'Barangay Health Committee' : r }}</option>
                 </select>
               </div>
             </div>

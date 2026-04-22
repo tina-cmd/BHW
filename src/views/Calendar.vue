@@ -74,7 +74,7 @@ const onTimeRangeSelected = async (args) => {
   // Always auto-fill the quick add date in sidebar
   quickAdd.value.date = clickedDate
   if (!isAdmin.value) {
-    toast.warning('Only Admin users can add events.')
+    toast.warning('Only Barangay Health Committee users can add events.')
     args.control.clearSelection()
     return
   }
@@ -113,7 +113,7 @@ function closeEventModal() {
 async function saveEventModal() {
   try {
     if (!isAdmin.value) {
-      toast.warning('Only Admin can save events.')
+      toast.warning('Only Barangay Health Committee can save events.')
       return
     }
     if (!modalEvent.value.text?.trim()) {
@@ -243,7 +243,7 @@ const contextMenu = computed(() => isAdmin.value ? adminContextMenu : viewerCont
 
 const editEvent = async (e) => {
   if (!isAdmin.value) {
-    toast.warning('Only Admin can edit events.')
+    toast.warning('Only Barangay Health Committee can edit events.')
     return
   }
   openEditEventModal(e.data)
@@ -254,7 +254,7 @@ const deleteEvent = async (e) => {
   if (modal.canceled) return
   try {
     if (!isAdmin.value) {
-      toast.warning('Only Admin can delete events.')
+      toast.warning('Only Barangay Health Committee can delete events.')
       return
     }
     const { error } = await supabase.from('events').delete().eq('id', e.data.id)
@@ -269,7 +269,7 @@ const deleteEvent = async (e) => {
 const duplicateEvent = async (e) => {
   try {
     if (!isAdmin.value) {
-      toast.warning('Only Admin can duplicate events.')
+      toast.warning('Only Barangay Health Committee can duplicate events.')
       return
     }
     const payload = {
@@ -293,7 +293,7 @@ const duplicateEvent = async (e) => {
 const postponeEvent = async (e) => {
   try {
     if (!isAdmin.value) {
-      toast.warning('Only Admin can postpone events.')
+      toast.warning('Only Barangay Health Committee can postpone events.')
       return
     }
     e.data.start = e.start().addDays(1)
@@ -310,7 +310,7 @@ const postponeEvent = async (e) => {
 const updateEventType = async (e, type) => {
   try {
     if (!isAdmin.value) {
-      toast.warning('Only Admin can change event type.')
+      toast.warning('Only Barangay Health Committee can change event type.')
       return
     }
     e.data.type = type
@@ -326,7 +326,7 @@ const updateEventType = async (e, type) => {
 const toggleEventLock = async (e) => {
   try {
     if (!isAdmin.value) {
-      toast.warning('Only Admin can lock/unlock events.')
+      toast.warning('Only Barangay Health Committee can lock/unlock events.')
       return
     }
     e.data.locked = !e.data.locked

@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { useToast } from '@/composables/useToast'
 import { supabase } from '@/utils/supabase.js'
 import { calculateAge, getAgeGroupLabel } from '@/utils/ageClassification'
@@ -10,6 +10,7 @@ import { usePagination } from '@/composables/usePagination'
 
 const toast = useToast()
 const router = useRouter()
+const route = useRoute()
 const showRecords = ref(false)
 const activeMenu = ref('')
 const showModal = ref(false)
@@ -214,6 +215,8 @@ onMounted(async () => {
   if (userRole.value === 'Admin') {
     profilingTab.value = 'directory'
   }
+
+  await applyDashboardQuery()
 })
 
 const goPrevPage = () => router.push('/home')
@@ -250,6 +253,23 @@ const normalizeSex = (val) => {
 
 const saveHead = async () => {
   try {
+    // Check for duplicate household head name (same firstname AND lastname)
+    const { data: existingHead, error: dupHeadErr } = await supabase
+      .from('household_heads')
+      .select('head_id')
+      .ilike('firstname', headFirstname.value.trim())
+      .ilike('lastname', headLastname.value.trim())
+      .eq('barangay', headBarangay.value)
+      .eq('is_archived', false)
+      .limit(1)
+
+    if (dupHeadErr) throw dupHeadErr
+
+    if (existingHead && existingHead.length > 0) {
+      toast.error(`A household head named "${headFirstname.value.trim()} ${headLastname.value.trim()}" already exists.`)
+      return
+    }
+
     const headPayload = {
       barangay: headBarangay.value,
       purok: headPurok.value,
@@ -322,6 +342,22 @@ const saveHousehold = async () => {
   try {
     if (!selectedHeadId.value) {
       toast.warning('Please select a Household Head from the dropdown.')
+      return
+    }
+
+    // Check for duplicate household member name (same firstname AND lastname)
+    const { data: existingMember, error: dupMemberErr } = await supabase
+      .from('household_members')
+      .select('member_id')
+      .ilike('firstname', firstname.value.trim())
+      .ilike('lastname', lastname.value.trim())
+      .eq('barangay', barangay.value)
+      .limit(1)
+
+    if (dupMemberErr) throw dupMemberErr
+
+    if (existingMember && existingMember.length > 0) {
+      toast.error(`A household member named "${firstname.value.trim()} ${lastname.value.trim()}" already exists.`)
       return
     }
 
@@ -431,6 +467,7 @@ const directoryMembers = ref({})
 const expandedHeadIds = ref([])
 const loadingDirectory = ref(false)
 const directorySearch = ref('')
+const directorySex = ref('')
 const directorySortMode = ref('purok') // 'purok' or 'alpha'
 const directoryYear = ref(new Date().getFullYear())
 const directoryAvailableYears = computed(() => {
@@ -471,7 +508,12 @@ const allDirectoryMembers = computed(() => {
 
 // Filtered flat list (search active or default)
 const filteredDirectoryMembers = computed(() => {
-  const base = allDirectoryMembers.value
+  let base = allDirectoryMembers.value
+
+  if (directorySex.value) {
+    base = base.filter((m) => m.sex === directorySex.value)
+  }
+
   if (!directorySearch.value.trim()) return base
   const q = directorySearch.value.toLowerCase()
   return base.filter(m => `${m.lastname} ${m.firstname} ${m.middlename || ''} ${m._head.purok || ''}`.toLowerCase().includes(q))
@@ -514,6 +556,17 @@ const loadDirectory = async () => {
     toast.error('Failed to load directory data.')
   } finally {
     loadingDirectory.value = false
+  }
+}
+
+const applyDashboardQuery = async () => {
+  const tab = route.query.tab
+  const sex = route.query.sex
+
+  if (tab === 'directory') {
+    profilingTab.value = 'directory'
+    directorySex.value = (sex === 'M' || sex === 'F') ? sex : ''
+    await loadDirectory()
   }
 }
 
@@ -904,6 +957,11 @@ const saveQuickAddRecord = async () => {
               <span class="mdi mdi-magnify"></span>
               <input v-model="directorySearch" type="search" placeholder="Search members..." />
             </div>
+            <select v-model="directorySex" class="hs-select" style="width:auto;margin-left:8px;">
+              <option value="">Sex</option>
+              <option value="F">Female</option>
+              <option value="M">Male</option>
+            </select>
             <select v-model="directorySortMode" class="hs-select" style="width:auto;margin-left:8px;">
               <option value="purok">Sort by Purok</option>
               <option value="alpha">Sort Alphabetically</option>
@@ -1322,8 +1380,8 @@ const saveQuickAddRecord = async () => {
                     </div>
                     <div class="hs-form-group">
                       <label class="hs-label">Age</label>
-                      <input type="number" v-model="age" class="hs-input hs-input--readonly" min="0" readonly />
-                      <span class="hs-form-hint"><span class="mdi mdi-auto-fix"></span> Auto-calculated</span>
+                      <input type="number" v-model.number="age" class="hs-input" min="0" />
+                      <span class="hs-form-hint"><span class="mdi mdi-auto-fix"></span> Auto-calculated from birthdate, but you can edit if needed</span>
                     </div>
                     <div class="hs-form-group">
                       <label class="hs-label">Sex</label>
@@ -1449,9 +1507,9 @@ const saveQuickAddRecord = async () => {
                     </div>
                     <div class="hs-form-group">
                       <label class="hs-label">Age/Health Risk Group</label>
-                      <input type="text" v-model="ageGroup" class="hs-input hs-input--readonly" readonly />
-                      <small v-if="ageGroup" class="hs-form-hint" style="color: var(--hs-success);">
-                        <span class="mdi mdi-check-circle"></span> Auto-classified from birthdate
+                      <input type="text" v-model="ageGroup" class="hs-input" placeholder="e.g. Child, Adolescent, Adult, Senior" />
+                      <small v-if="birthdate && ageGroup" class="hs-form-hint" style="color: var(--hs-success);">
+                        <span class="mdi mdi-check-circle"></span> Auto-classified from birthdate (editable)
                       </small>
                     </div>
                   </div>
@@ -1486,7 +1544,14 @@ const saveQuickAddRecord = async () => {
                   <div class="hs-form-row">
                     <div class="hs-form-group">
                       <label class="hs-label">Water Source</label>
-                      <input type="text" v-model="waterSource" class="hs-input" placeholder="e.g. Piped, Well..." />
+                      <select v-model="waterSource" class="hs-select">
+                        <option value="">Select</option>
+                        <option value="Well">Well</option>
+                        <option value="Water District">Water District</option>
+                        <option value="Water Pump">Water Pump</option>
+                        <option value="Pipe">Pipe</option>
+                        <option value="Rain">Rain</option>
+                      </select>
                     </div>
                     <div class="hs-form-group">
                       <label class="hs-label">Toilet Facility</label>
@@ -1586,8 +1651,8 @@ const saveQuickAddRecord = async () => {
                     </div>
                     <div class="hs-form-group">
                       <label class="hs-label">Age</label>
-                      <input v-model.number="headAge" type="number" class="hs-input hs-input--readonly" min="0" readonly />
-                      <span class="hs-form-hint"><span class="mdi mdi-auto-fix"></span> Auto-calculated</span>
+                      <input v-model.number="headAge" type="number" class="hs-input" min="0" />
+                      <span class="hs-form-hint"><span class="mdi mdi-auto-fix"></span> Auto-calculated from birthdate, but you can edit if needed</span>
                     </div>
                     <div class="hs-form-group">
                       <label class="hs-label">Sex</label>
@@ -1830,8 +1895,8 @@ const saveQuickAddRecord = async () => {
                 </div>
                 <div class="hs-form-group">
                   <label class="hs-label">Age</label>
-                  <input v-model.number="editHeadForm.age" type="number" class="hs-input hs-input--readonly" min="0" readonly />
-                  <span class="hs-form-hint"><span class="mdi mdi-auto-fix"></span> Auto-calculated</span>
+                  <input v-model.number="editHeadForm.age" type="number" class="hs-input" min="0" />
+                  <span class="hs-form-hint"><span class="mdi mdi-auto-fix"></span> Auto-calculated from birthdate, but you can edit if needed</span>
                 </div>
                 <div class="hs-form-group">
                   <label class="hs-label">Sex</label>
@@ -1947,8 +2012,8 @@ const saveQuickAddRecord = async () => {
                 </div>
                 <div class="hs-form-group">
                   <label class="hs-label">Age</label>
-                  <input v-model.number="editMemberForm.age" type="number" class="hs-input hs-input--readonly" min="0" readonly />
-                  <span class="hs-form-hint"><span class="mdi mdi-auto-fix"></span> Auto-calculated</span>
+                  <input v-model.number="editMemberForm.age" type="number" class="hs-input" min="0" />
+                  <span class="hs-form-hint"><span class="mdi mdi-auto-fix"></span> Auto-calculated from birthdate, but you can edit if needed</span>
                 </div>
                 <div class="hs-form-group">
                   <label class="hs-label">Sex</label>
@@ -2103,12 +2168,11 @@ const saveQuickAddRecord = async () => {
                   <label class="hs-label">Water Source</label>
                   <select v-model="editMemberForm.water_source" class="hs-select">
                     <option value="">Select</option>
-                    <option value="Piped">Piped</option>
-                    <option value="Faucet">Faucet</option>
                     <option value="Well">Well</option>
-                    <option value="Spring">Spring</option>
+                    <option value="Water District">Water District</option>
+                    <option value="Water Pump">Water Pump</option>
+                    <option value="Pipe">Pipe</option>
                     <option value="Rain">Rain</option>
-                    <option value="Other">Other</option>
                   </select>
                 </div>
                 <div class="hs-form-group">

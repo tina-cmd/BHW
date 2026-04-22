@@ -692,7 +692,14 @@ const saveHousehold = async () => {
                 <div class="hs-form-row">
                   <div class="hs-form-group">
                     <label class="hs-label">Water Source</label>
-                    <input type="text" v-model="waterSource" class="hs-input" />
+                    <select v-model="waterSource" class="hs-select">
+                      <option value="">Select</option>
+                      <option value="Well">Well</option>
+                      <option value="Water District">Water District</option>
+                      <option value="Water Pump">Water Pump</option>
+                      <option value="Pipe">Pipe</option>
+                      <option value="Rain">Rain</option>
+                    </select>
                   </div>
                   <div class="hs-form-group">
                     <label class="hs-label">Toilet Facility</label>
